@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DbService } from 'src/db/db.service';
 
 export type Item = {
     id: number,
@@ -22,15 +23,16 @@ export type Purchases = Purchase[]
 
 @Injectable()
 export class TransactionsService {
-    
-    addItem(id: number | null = null, name: string, type: string, quantity: number, pricePerUnit: number) {
+    constructor(private readonly dbService: DbService){}
+    async addItem(id: number | null = null, name: string, type: string, quantity: number, pricePerUnit: number) {
         if (id === null) id = 1
-        const items: Items = []
+        const items: Items = await this.dbService.getData("./items.json")
         let newitem: Item | undefined = (items.find(item => item.name === name && item.type === type))
         if (!newitem) {
             if (typeof id === "number" && typeof name === "string" && typeof type === "string" && typeof quantity === "number" && typeof pricePerUnit === "number") {
                 newitem = {id: id, name, type, quantity, pricePerUnit, hasImage: false}
                 items.push(newitem)
+                this.dbService.writeData("./items.json", items)
                 return "item added"
             } else return {message: "Invalid fields"}
         } else return {message: "item is exist"}
@@ -45,10 +47,10 @@ export class TransactionsService {
         else return false
     }
 
-    buyEquipment(purchases: Purchases) {
-        const items: Items = []
+    async buyEquipment(purchases: Purchases) {
+        const items: Items = await this.dbService.getData("./items.json")
         const results: object[] = []
-        let currentBudget: number = 0
+        let currentBudget: number = await this.dbService.getData("./budget.json") ?? 0
         if (this.isSufficientBudget(currentBudget, purchases)) {
             purchases.forEach(p => {
                 const item: Item | undefined = (items.find(item => item.name === p.name && item.type === p.type))
@@ -63,6 +65,7 @@ export class TransactionsService {
                 }
             })
         } else return {message: "There is not enough money in the budget for this purchase."}
+        this.dbService.writeData("./budget.json", currentBudget)
         return {results: results}
     }
 }
